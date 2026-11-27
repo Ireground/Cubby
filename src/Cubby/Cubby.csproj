@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>Cubby</AssemblyName>
+    <RootNamespace>Cubby</RootNamespace>
+    <ApplicationIcon>Assets\cubby.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Product>Cubby</Product>
+    <Company>Ireground</Company>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\cubby.ico" />
+  </ItemGroup>
+
+</Project>

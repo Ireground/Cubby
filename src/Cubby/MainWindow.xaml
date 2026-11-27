@@ -1,0 +1,218 @@
+<Window x:Class="Cubby.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Cubby"
+        Title="Cubby"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" SizeToContent="WidthAndHeight"
+        Foreground="{DynamicResource TextBrush}" FontFamily="{StaticResource UiFont}" FontSize="13"
+        UseLayoutRounding="True" AllowDrop="True" Icon="Assets/cubby.ico">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolVis"/>
+
+        <ItemsPanelTemplate x:Key="WrapPanelTemplate">
+            <WrapPanel/>
+        </ItemsPanelTemplate>
+
+        <!-- One icon tile -->
+        <DataTemplate x:Key="TileTemplate" DataType="{x:Type local:CubbyItem}">
+            <Border Width="{DynamicResource TileWidth}" Margin="3" Padding="4,9,4,7" CornerRadius="10"
+                    Tag="{Binding}" ToolTip="{Binding ToolTipText}" AllowDrop="True" Cursor="Hand"
+                    ToolTipService.InitialShowDelay="900"
+                    PreviewMouseLeftButtonDown="Tile_MouseDown" PreviewMouseMove="Tile_MouseMove"
+                    MouseLeftButtonUp="Tile_MouseUp" MouseRightButtonUp="Tile_RightClick"
+                    DragOver="Tile_DragOver" Drop="Tile_Drop">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+                            </Trigger>
+                            <DataTrigger Binding="{Binding Missing}" Value="True">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <Image Source="{Binding Icon}" Width="{DynamicResource IconSize}" Height="{DynamicResource IconSize}"
+                           RenderOptions.BitmapScalingMode="HighQuality" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding Name}" Margin="0,6,0,0" FontSize="11.5" TextAlignment="Center"
+                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="31" HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="Root" Margin="10">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ================= Rail: header, search, categories ================= -->
+        <Border x:Name="Rail" Grid.Column="0" Width="{DynamicResource RailWidth}" VerticalAlignment="Top"
+                Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
+                BorderThickness="1" CornerRadius="16" Padding="12" Effect="{StaticResource PanelShadow}">
+            <DockPanel>
+                <Grid x:Name="Header" DockPanel.Dock="Top" Margin="2,0,0,10" Background="Transparent"
+                      MouseLeftButtonDown="Header_MouseDown">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <!-- little drawer logo -->
+                    <Grid Width="20" Height="20" VerticalAlignment="Center">
+                        <Border Height="5" CornerRadius="2.5" Background="#E5484D" VerticalAlignment="Top" Margin="1,1,1,0"/>
+                        <Border Height="5" CornerRadius="2.5" Background="#3E8BFF" VerticalAlignment="Center" Margin="1,0"/>
+                        <Border Height="5" CornerRadius="2.5" Background="#46A758" VerticalAlignment="Bottom" Margin="1,0,1,1"/>
+                    </Grid>
+                    <TextBlock Grid.Column="1" Text="Cubby" FontSize="16" FontWeight="Bold" Margin="9,0,0,0" VerticalAlignment="Center"/>
+                    <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE713;"
+                            ToolTip="Settings" Click="Settings_Click"/>
+                </Grid>
+
+                <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Tag="Search everything…" Margin="0,0,0,12"
+                         TextChanged="Search_TextChanged" PreviewKeyDown="Search_KeyDown"/>
+
+                <Border x:Name="Toast" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="0,10,0,0"
+                        Background="{DynamicResource CardBrush}" CornerRadius="9" Padding="10,8">
+                    <TextBlock x:Name="ToastText" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
+                </Border>
+
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource PillButton}" Margin="0,4,0,0"
+                        Click="AddCategory_Click" AllowDrop="True" Drop="NewCategoryDrop" DragOver="Any_DragOver">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="New category" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <ScrollViewer MaxHeight="{DynamicResource ListMaxHeight}" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <ItemsControl x:Name="CategoryList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type local:Category}">
+                                <StackPanel Margin="0,0,0,6">
+                                    <Border Height="40" CornerRadius="10" Padding="12,0,8,0" Cursor="Hand" AllowDrop="True"
+                                            BorderThickness="1" Tag="{Binding}"
+                                            PreviewMouseLeftButtonDown="Cat_MouseDown" PreviewMouseMove="Cat_MouseMove"
+                                            MouseLeftButtonUp="Cat_MouseUp" MouseRightButtonUp="Cat_RightClick"
+                                            DragEnter="Cat_DragEnter" DragOver="Cat_DragOver" DragLeave="Cat_DragLeave" Drop="Cat_Drop">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
+                                                <Setter Property="BorderBrush" Value="Transparent"/>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+                                                    </Trigger>
+                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                        <Setter Property="Background" Value="{Binding TintBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{Binding ColorBrush}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding InlineOpen}" Value="True">
+                                                        <Setter Property="Background" Value="{Binding TintBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{Binding ColorBrush}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding DropHover}" Value="True">
+                                                        <Setter Property="Background" Value="{Binding TintBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{Binding ColorBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="12" Height="12" CornerRadius="4" Background="{Binding ColorBrush}" VerticalAlignment="Center">
+                                                <Border.Effect>
+                                                    <DropShadowEffect BlurRadius="8" ShadowDepth="0" Opacity="0.7" Color="{Binding Color}"/>
+                                                </Border.Effect>
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="11,0,8,0" VerticalAlignment="Center"
+                                                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            <Border Grid.Column="2" CornerRadius="9" Padding="8,2" MinWidth="24"
+                                                    Background="{DynamicResource InputBrush}" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Count}" FontSize="11" HorizontalAlignment="Center"
+                                                           Foreground="{DynamicResource SubTextBrush}"/>
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- Accordion mode: icons slide open under the button -->
+                                    <Border Visibility="{Binding InlineOpen, Converter={StaticResource BoolVis}}"
+                                            Margin="0,6,0,2" Background="Transparent" AllowDrop="True" Tag="{Binding}"
+                                            DragOver="Any_DragOver" Drop="Inline_Drop" MinHeight="44">
+                                        <Grid>
+                                            <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource TileTemplate}"
+                                                          ItemsPanel="{StaticResource WrapPanelTemplate}"/>
+                                            <TextBlock Text="Drag things here" Style="{StaticResource Hint}" HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" IsHitTestVisible="False">
+                                                <TextBlock.Visibility>
+                                                    <Binding Path="Count">
+                                                        <Binding.Converter>
+                                                            <local:ZeroToVisibleConverter/>
+                                                        </Binding.Converter>
+                                                    </Binding>
+                                                </TextBlock.Visibility>
+                                            </TextBlock>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- ================= Drawer: the open category ================= -->
+        <Border x:Name="Drawer" Grid.Column="1" Margin="8,0,0,0" Width="{DynamicResource DrawerWidth}"
+                VerticalAlignment="Top" Visibility="Collapsed"
+                Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
+                BorderThickness="1" CornerRadius="16" Padding="12" Effect="{StaticResource PanelShadow}"
+                AllowDrop="True" DragOver="Any_DragOver" Drop="Drawer_Drop">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" Margin="4,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="DrawerDot" Width="12" Height="12" CornerRadius="4" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="DrawerTitle" Grid.Column="1" FontSize="15" FontWeight="SemiBold" Margin="10,0,8,0"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <Button x:Name="DrawerAdd" Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE710;"
+                            ToolTip="Add a website or files" Click="DrawerAdd_Click"/>
+                    <Button Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE711;" FontSize="11"
+                            ToolTip="Close" Click="CloseDrawer_Click"/>
+                </Grid>
+                <Grid>
+                    <ScrollViewer MaxHeight="{DynamicResource ListMaxHeight}" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <ItemsControl x:Name="DrawerList" ItemTemplate="{StaticResource TileTemplate}"
+                                      ItemsPanel="{StaticResource WrapPanelTemplate}"/>
+                    </ScrollViewer>
+                    <Grid x:Name="DrawerEmpty" MinHeight="130" Visibility="Collapsed" Background="Transparent">
+                        <Rectangle RadiusX="12" RadiusY="12" Stroke="{DynamicResource DividerBrush}" StrokeThickness="1.5"
+                                   StrokeDashArray="4 3" Margin="2"/>
+                        <StackPanel VerticalAlignment="Center" Margin="20">
+                            <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource IconFont}" FontSize="22" HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="DrawerEmptyText" Style="{StaticResource Hint}" TextAlignment="Center"
+                                       Text="Drag programs, files, folders or website links here"/>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

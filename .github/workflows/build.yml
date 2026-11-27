@@ -1,0 +1,48 @@
+name: Build Cubby
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish portable exe
+        run: >
+          dotnet publish src/Cubby/Cubby.csproj -c Release -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -p:DebugType=none
+          -o out/Cubby
+
+      - name: Make zip
+        shell: pwsh
+        run: |
+          Copy-Item README.md out/Cubby/README.txt
+          Compress-Archive -Path out/Cubby -DestinationPath Cubby.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cubby
+          path: Cubby.zip
+
+      - name: Publish "latest" release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest Cubby.zip --title "Cubby (latest build)" --notes "Download Cubby.zip, extract the Cubby folder somewhere permanent (e.g. C:\Apps\Cubby) and run Cubby.exe." --target ${{ github.sha }}
