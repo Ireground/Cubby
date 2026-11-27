@@ -19,7 +19,7 @@ namespace Cubby
         WinForms.NotifyIcon _tray;
         SettingsWindow _settings;
 
-        public static MainWindow Main { get; private set; }
+        public static MainWindow Panel { get; private set; }
         public new static App Current => (App)Application.Current;
 
         protected override void OnStartup(StartupEventArgs e)
@@ -40,7 +40,7 @@ namespace Cubby
                 while (true)
                 {
                     try { _showEvent.WaitOne(); } catch { return; }
-                    Dispatcher.BeginInvoke(new Action(() => Main?.ShowFromOutside()));
+                    Dispatcher.BeginInvoke(new Action(() => Panel?.ShowFromOutside()));
                 }
             }) { IsBackground = true };
             listener.Start();
@@ -51,8 +51,8 @@ namespace Cubby
             ThemeManager.Apply(Store.Settings);
             SyncStartWithWindows();
 
-            Main = new MainWindow();
-            Main.ApplyPlacement();
+            Panel = new MainWindow();
+            Panel.ApplyPlacement();
             CreateTray();
         }
 
@@ -61,7 +61,7 @@ namespace Cubby
             // Never crash on a hiccup: log it, tell the user, keep running.
             Log(e.Exception.ToString());
             e.Handled = true;
-            try { Main?.ShowToast("Something went wrong, but Cubby kept running. (Details in Data\\error.log)"); } catch { }
+            try { Panel?.ShowToast("Something went wrong, but Cubby kept running. (Details in Data\\error.log)"); } catch { }
         }
 
         public static void Log(string text)
@@ -86,7 +86,7 @@ namespace Cubby
             };
             _tray.MouseClick += (s, e) =>
             {
-                if (e.Button == WinForms.MouseButtons.Left) Main?.ToggleFromOutside();
+                if (e.Button == WinForms.MouseButtons.Left) Panel?.ToggleFromOutside();
             };
 
             var menu = new WinForms.ContextMenuStrip
@@ -97,7 +97,7 @@ namespace Cubby
                 ForeColor = Drawing.Color.FromArgb(234, 240, 250),
                 Font = new Drawing.Font("Segoe UI", 9.5f)
             };
-            menu.Items.Add("Show Cubby", null, (s, e) => Main?.ShowFromOutside());
+            menu.Items.Add("Show Cubby", null, (s, e) => Panel?.ShowFromOutside());
             menu.Items.Add("Settings…", null, (s, e) => OpenSettings());
             menu.Items.Add("Open storage folder", null, (s, e) => FileOps.OpenFolder(Store.StorageDir));
             menu.Items.Add(new WinForms.ToolStripSeparator());
@@ -156,8 +156,8 @@ namespace Cubby
         public void ApplySettings(bool placementChanged)
         {
             ThemeManager.Apply(Store.Settings);
-            if (placementChanged) Main?.ApplyPlacement();
-            else Main?.RegisterHotkey();
+            if (placementChanged) Panel?.ApplyPlacement();
+            else Panel?.RegisterHotkey();
             SyncStartWithWindows();
             Store.SaveSoon();
         }
@@ -183,7 +183,7 @@ namespace Cubby
         {
             Store.SaveNow();
             if (_tray != null) { _tray.Visible = false; _tray.Dispose(); _tray = null; }
-            Main?.UnregisterHotkey();
+            Panel?.UnregisterHotkey();
             Shutdown();
         }
 

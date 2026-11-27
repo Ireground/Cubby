@@ -137,7 +137,7 @@ namespace Cubby
         void Hotkey_Focus(object sender, KeyboardFocusChangedEventArgs e)
         {
             _recording = true;
-            App.Main?.UnregisterHotkey(); // so pressing the current combo doesn't toggle the panel
+            App.Panel?.UnregisterHotkey(); // so pressing the current combo doesn't toggle the panel
             HotkeyBox.Text = "Press keys…";
         }
 
@@ -145,7 +145,7 @@ namespace Cubby
         {
             _recording = false;
             HotkeyBox.Text = S.HotkeyVk == 0 ? "None" : S.HotkeyText;
-            App.Main?.RegisterHotkey();
+            App.Panel?.RegisterHotkey();
         }
 
         void Hotkey_KeyDown(object sender, KeyEventArgs e)
@@ -223,7 +223,7 @@ namespace Cubby
             try
             {
                 File.WriteAllText(dlg.FileName, JsonSerializer.Serialize(MainWindow.BuildExport(), Store.Json));
-                App.Main?.ShowToast("Layout exported.");
+                App.Panel?.ShowToast("Layout exported.");
             }
             catch (Exception ex) { Dialogs.Info(this, "Export failed", ex.Message); }
         }
@@ -236,7 +236,7 @@ namespace Cubby
             {
                 var file = JsonSerializer.Deserialize<ExportFile>(File.ReadAllText(dlg.FileName), Store.Json);
                 if (file == null) throw new InvalidDataException("That file isn't a Cubby layout.");
-                var msg = App.Main?.Import(file) ?? "";
+                var msg = App.Panel?.Import(file) ?? "";
                 Dialogs.Info(this, "Import done", msg + " Categories with the same name were merged.");
             }
             catch (Exception ex) { Dialogs.Info(this, "Import failed", ex.Message); }
@@ -250,7 +250,7 @@ namespace Cubby
                     "Every item Cubby moved off your desktop goes back to the desktop and is removed from Cubby. Links and shortcuts to other places stay.",
                     "Put back"))
                 return;
-            int n = App.Main?.PutEverythingBack() ?? 0;
+            int n = App.Panel?.PutEverythingBack() ?? 0;
             Dialogs.Info(this, "Done", $"{n} item(s) are back on your desktop.");
         }
 
