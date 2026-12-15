@@ -6,7 +6,7 @@ using System.Text;
 
 namespace Cubby
 {
-    /// <summary>Moving things off the desktop and back again. Nothing is ever deleted.</summary>
+    /// <summary>Moving things off the desktop and back again. The only thing that deletes is Recycle, and only when you ask for it.</summary>
     public static class FileOps
     {
         public static string UserDesktop => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
@@ -68,8 +68,35 @@ namespace Cubby
             var destDir = Path.GetDirectoryName(original);
             if (string.IsNullOrEmpty(destDir) || !Directory.Exists(destDir)) destDir = UserDesktop;
             var dest = UniquePath(destDir, Path.GetFileName(original));
-            MoveAny(src, dest);
+            try { MoveAny(src, dest); }
+            catch (Exception ex) when ((ex is UnauthorizedAccessException || ex is IOException)
+                                       && Exists(src) && !Exists(dest)
+                                       && !Norm(destDir).Equals(Norm(UserDesktop), StringComparison.OrdinalIgnoreCase))
+            {
+                // Windows won't let us write there (the all-users desktop needs admin rights): use your own desktop.
+                dest = UniquePath(UserDesktop, Path.GetFileName(original));
+                MoveAny(src, dest);
+            }
             return dest;
+        }
+
+        /// <summary>True for things that only point at something else, so losing one never loses any work.</summary>
+        public static bool IsShortcut(string p)
+        {
+            if (Directory.Exists(p)) return false;
+            var ext = (Path.GetExtension(p) ?? "").ToLowerInvariant();
+            return ext == ".lnk" || ext == ".url" || ext == ".appref-ms";
+        }
+
+        /// <summary>Sends a file or folder to the Recycle Bin.</summary>
+        public static void Recycle(string p)
+        {
+            if (Directory.Exists(p))
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(p, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin, Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
+            else if (File.Exists(p))
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(p, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin, Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
         }
 
         static void MoveAny(string src, string dest)

@@ -44,6 +44,31 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
+
+        <!-- A named line between groups of icons. As wide as the panel, so it always gets its own row. -->
+        <DataTemplate x:Key="SeparatorTemplate" DataType="{x:Type local:CubbyItem}">
+            <Border Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=WrapPanel}}"
+                    Background="Transparent" Padding="6,8,6,4" Tag="{Binding}" AllowDrop="True" Cursor="Hand"
+                    ToolTip="Drag to move. Double-click to rename." ToolTipService.InitialShowDelay="900"
+                    PreviewMouseLeftButtonDown="Separator_MouseDown" PreviewMouseMove="Tile_MouseMove"
+                    MouseRightButtonUp="Separator_RightClick" DragOver="Tile_DragOver" Drop="Tile_Drop">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Rectangle Height="1.5" RadiusX="1" RadiusY="1" VerticalAlignment="Center" Opacity="0.65" MinWidth="14"
+                               Fill="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Margin="10,0"
+                               MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <Rectangle Grid.Column="2" Height="1.5" RadiusX="1" RadiusY="1" VerticalAlignment="Center" Opacity="0.65" MinWidth="14"
+                               Fill="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <local:TileSelector x:Key="TileSelector" Tile="{StaticResource TileTemplate}" Separator="{StaticResource SeparatorTemplate}"/>
     </Window.Resources>
 
     <Grid x:Name="Root" Margin="10">
@@ -151,12 +176,12 @@
                                             Margin="0,6,0,2" Background="Transparent" AllowDrop="True" Tag="{Binding}"
                                             DragOver="Any_DragOver" Drop="Inline_Drop" MinHeight="44">
                                         <Grid>
-                                            <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource TileTemplate}"
+                                            <ItemsControl ItemsSource="{Binding Items}" ItemTemplateSelector="{StaticResource TileSelector}" Tag="{Binding ColorBrush}"
                                                           ItemsPanel="{StaticResource WrapPanelTemplate}"/>
                                             <TextBlock Text="Drag things here" Style="{StaticResource Hint}" HorizontalAlignment="Center"
                                                        VerticalAlignment="Center" IsHitTestVisible="False">
                                                 <TextBlock.Visibility>
-                                                    <Binding Path="Count">
+                                                    <Binding Path="Items.Count">
                                                         <Binding.Converter>
                                                             <local:ZeroToVisibleConverter/>
                                                         </Binding.Converter>
@@ -191,14 +216,14 @@
                     <TextBlock x:Name="DrawerTitle" Grid.Column="1" FontSize="15" FontWeight="SemiBold" Margin="10,0,8,0"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                     <Button x:Name="DrawerAdd" Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE710;"
-                            ToolTip="Add a website or files" Click="DrawerAdd_Click"/>
+                            ToolTip="Add a website, files or a separator" Click="DrawerAdd_Click"/>
                     <Button Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE711;" FontSize="11"
                             ToolTip="Close" Click="CloseDrawer_Click"/>
                 </Grid>
                 <Grid>
                     <ScrollViewer MaxHeight="{DynamicResource ListMaxHeight}" VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                        <ItemsControl x:Name="DrawerList" ItemTemplate="{StaticResource TileTemplate}"
+                        <ItemsControl x:Name="DrawerList" ItemTemplateSelector="{StaticResource TileSelector}"
                                       ItemsPanel="{StaticResource WrapPanelTemplate}"/>
                     </ScrollViewer>
                     <Grid x:Name="DrawerEmpty" MinHeight="130" Visibility="Collapsed" Background="Transparent">

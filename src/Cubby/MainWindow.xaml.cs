@@ -464,6 +464,7 @@ namespace Cubby
             {
                 DrawerTitle.Text = _selected.Name;
                 DrawerDot.Background = _selected.ColorBrush;
+                DrawerList.Tag = _selected.ColorBrush;   // separator lines use the category's colour
                 DrawerEmptyText.Text = "Drag programs, files, folders or website links here";
             }
             DrawerEmpty.Visibility = DrawerList.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -483,7 +484,7 @@ namespace Cubby
             }
             _searching = true;
             _results = Cats.SelectMany(c => c.Items)
-                .Where(i => i.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
+                .Where(i => !i.IsSeparator && i.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
                 .OrderBy(i => i.Name.StartsWith(q, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
                 .ThenBy(i => i.Name)
                 .ToList();
@@ -566,12 +567,24 @@ namespace Cubby
             _downTag = null;
         }
 
+        void Separator_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            _downPos = e.GetPosition(this);
+            _downTag = (sender as FrameworkElement)?.Tag;
+            if (e.ClickCount == 2 && _downTag is CubbyItem sep)
+            {
+                _downTag = null;
+                e.Handled = true;
+                RenameItem(sep);
+            }
+        }
+
         void StartItemDrag(DependencyObject source, CubbyItem item)
         {
             var data = new DataObject();
             data.SetData(ItemFormat, item.Id);
             // Lets you drag straight from Cubby into other apps too (e.g. a sample into REAPER).
-            if (!item.Missing) data.SetData(DataFormats.FileDrop, new[] { item.FullPath });
+            if (!item.IsSeparator && !item.Missing) data.SetData(DataFormats.FileDrop, new[] { item.FullPath });
             _dragging = true;
             try { DragDrop.DoDragDrop(source, data, DragDropEffects.Copy | DragDropEffects.Link); }
             catch { }
@@ -680,7 +693,36 @@ namespace Cubby
         void Inline_Drop(object sender, DragEventArgs e)
         {
             e.Handled = true;
-            if ((sender as FrameworkElement)?.Tag is Category cat) HandleDrop(e.Data, cat, -1);
+            if ((sender as FrameworkElement)?.Tag is Category cat)
+                HandleDrop(e.Data, cat, DropIndex(FindChild<ItemsControl>((DependencyObject)sender), e));
+        }
+
+        static T FindChild<T>(DependencyObject root) where T : DependencyObject
+        {
+            for (int i = 0; root != null && i < VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                if (child is T hit) return hit;
+                var deeper = FindChild<T>(child);
+                if (deeper != null) return deeper;
+            }
+            return null;
+        }
+
+        /// <summary>Dropped on empty space: put it after the nearest icon before that spot, so it stays in that section.</summary>
+        static int DropIndex(ItemsControl list, DragEventArgs e)
+        {
+            if (list == null) return -1;
+            int index = 0;
+            for (int i = 0; i < list.Items.Count; i++)
+            {
+                if (!(list.ItemContainerGenerator.ContainerFromIndex(i) is FrameworkElement el)) continue;
+                var p = e.GetPosition(el);
+                bool rowAbove = p.Y >= el.ActualHeight;
+                bool sameRowBefore = p.Y >= 0 && p.X >= 0;
+                if (rowAbove || sameRowBefore) index = i + 1;
+            }
+            return index;
         }
 
         void Drawer_Drop(object sender, DragEventArgs e)
@@ -689,7 +731,7 @@ namespace Cubby
             if (_searching) { ShowToast("Clear the search first, then drop into a category."); return; }
             var cat = _selected;
             if (cat == null) return;
-            HandleDrop(e.Data, cat, -1);
+            HandleDrop(e.Data, cat, DropIndex(DrawerList, e));
         }
 
         void Tile_Drop(object sender, DragEventArgs e)
@@ -699,7 +741,16 @@ namespace Cubby
             if (!((sender as FrameworkElement)?.Tag is CubbyItem target)) return;
             var cat = CategoryOf(target);
             if (cat == null) return;
-            HandleDrop(e.Data, cat, cat.Items.IndexOf(target));
+            int at = cat.Items.IndexOf(target);
+            if (target.IsSeparator) at++;          // dropped on a separator: first in that section
+            else if (IsInternalItem(e.Data))
+            {
+                // Icon onto a later icon in the same section: take its place (the others close up),
+                // which means landing after it. A separator always lands right above the icon.
+                var dragged = FindItem(e.Data.GetData(ItemFormat) as string, out var from);
+                if (dragged != null && !dragged.IsSeparator && from == cat && cat.Items.IndexOf(dragged) < at) at++;
+            }
+            HandleDrop(e.Data, cat, at);
         }
 
         void NewCategoryDrop(object sender, DragEventArgs e)
@@ -796,12 +847,14 @@ namespace Cubby
 
         Category FindCategory(string id) => Cats.FirstOrDefault(c => c.Id == id);
 
+        /// <summary>index = the gap to drop into, counted before the item is taken out (-1 = at the end).</summary>
         void MoveItem(CubbyItem item, Category from, Category to, int index)
         {
             int old = from.Items.IndexOf(item);
             if (from == to)
             {
-                if (index < 0) index = to.Items.Count - 1;
+                if (index < 0) index = to.Items.Count;
+                if (index > old) index--;
                 if (index == old) return;
                 to.Items.Move(old, Math.Max(0, Math.Min(index, to.Items.Count - 1)));
             }
@@ -895,6 +948,71 @@ namespace Cubby
             catch (Exception ex) { ShowToast("Couldn't add that link: " + ex.Message); }
         }
 
+        void AddSeparator(Category cat, int index)
+        {
+            _modal++;
+            string name;
+            try { name = Dialogs.Prompt(this, "New separator", "", "Add"); }
+            finally { _modal--; }
+            if (name == null) return;
+            Insert(cat, new CubbyItem { Name = name, IsSeparator = true }, ref index);
+            Store.SaveSoon();
+            RefreshDrawer();
+        }
+
+        void RenameItem(CubbyItem item)
+        {
+            _modal++;
+            try
+            {
+                var n = Dialogs.Prompt(this, item.IsSeparator ? "Rename separator" : "Rename", item.Name);
+                if (n != null) { item.Name = n; Store.SaveSoon(); }
+            }
+            finally { _modal--; }
+        }
+
+        /// <summary>Takes an item out of Cubby without putting it back: the stored file goes to the Recycle Bin.</summary>
+        void DeleteItem(CubbyItem item, Category cat)
+        {
+            var path = item.FullPath;
+            bool exists = FileOps.Exists(path);
+            if (exists && !FileOps.IsShortcut(path))
+            {
+                // Not a shortcut but the real thing: make sure.
+                _modal++;
+                bool ok;
+                try
+                {
+                    ok = Dialogs.Confirm(this, $"Delete “{item.Name}”?",
+                        Directory.Exists(path)
+                            ? "This is a real folder, not a shortcut. The folder and everything in it will go to the Recycle Bin."
+                            : "This is the real file, not a shortcut. It will go to the Recycle Bin.",
+                        "Delete", true);
+                }
+                finally { _modal--; }
+                if (!ok) return;
+            }
+
+            string note = $"“{item.Name}” is in the Recycle Bin.";
+            _modal++;
+            try { if (exists) FileOps.Recycle(path); else note = $"“{item.Name}” is gone from Cubby."; }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex)
+            {
+                App.Log("Recycle failed: " + ex.Message);
+                if (!FileOps.IsShortcut(path)) { ShowToast($"Couldn't delete “{item.Name}”: {ex.Message}"); return; }
+                // A shortcut Windows won't let go of shouldn't stay stuck in Cubby.
+                note = $"“{item.Name}” is gone from Cubby. Windows wouldn't delete the shortcut file, so it's still in the storage folder.";
+            }
+            finally { _modal--; }
+
+            IconLoader.Forget(path);
+            cat.Items.Remove(item);
+            Store.SaveSoon();
+            RefreshDrawer();
+            ShowToast(note);
+        }
+
         /// <summary>Removes an item from Cubby. Moved things go back to the desktop; nothing of yours is deleted.</summary>
         bool RemoveItem(CubbyItem item, Category cat, bool quiet = false)
         {
@@ -902,7 +1020,7 @@ namespace Cubby
             {
                 if (item.Moved && FileOps.Exists(item.FullPath))
                 {
-                    var dest = FileOps.PutBack(item);
+                    FileOps.PutBack(item);
                     if (!quiet) ShowToast($"“{item.Name}” is back on your desktop.");
                     IconLoader.Forget(item.FullPath);
                 }
@@ -917,7 +1035,7 @@ namespace Cubby
             }
             catch (Exception ex)
             {
-                ShowToast($"Couldn't put “{item.Name}” back: {ex.Message}");
+                ShowToast($"Couldn't put “{item.Name}” back: {ex.Message} You can still right-click it and delete it.");
                 return false;
             }
         }
@@ -1004,16 +1122,8 @@ namespace Cubby
 
             menu.Items.Add(Entry("Open", () => Launch(item)));
             menu.Items.Add(Entry("Show in folder", () => FileOps.ShowInExplorer(item.FullPath)));
-            menu.Items.Add(Entry("Rename…", () =>
-            {
-                _modal++;
-                try
-                {
-                    var n = Dialogs.Prompt(this, "Rename", item.Name);
-                    if (n != null) { item.Name = n; Store.SaveSoon(); }
-                }
-                finally { _modal--; }
-            }));
+            menu.Items.Add(Entry("Rename…", () => RenameItem(item)));
+            if (!_searching) menu.Items.Add(Entry("Add separator above…", () => AddSeparator(cat, cat.Items.IndexOf(item))));
 
             var others = Cats.Where(c => c != cat).ToList();
             if (others.Count > 0)
@@ -1033,8 +1143,30 @@ namespace Cubby
             }
 
             menu.Items.Add(new Separator());
-            if (item.Moved) menu.Items.Add(Entry("Put back on desktop", () => RemoveItem(item, cat)));
+            if (item.Moved)
+            {
+                menu.Items.Add(Entry("Put back on desktop", () => RemoveItem(item, cat)));
+                menu.Items.Add(Entry(FileOps.IsShortcut(item.FullPath) || item.Missing ? "Delete shortcut" : "Delete…", () => DeleteItem(item, cat)));
+            }
             else menu.Items.Add(Entry("Remove from Cubby", () => RemoveItem(item, cat)));
+            menu.IsOpen = true;
+        }
+
+        void Separator_RightClick(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            if (!((sender as FrameworkElement)?.Tag is CubbyItem sep)) return;
+            var cat = CategoryOf(sep);
+            if (cat == null) return;
+            var menu = NewMenu((FrameworkElement)sender);
+            menu.Items.Add(Entry("Rename…", () => RenameItem(sep)));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Entry("Remove separator", () =>
+            {
+                cat.Items.Remove(sep);   // the icons stay
+                Store.SaveSoon();
+                RefreshDrawer();
+            }));
             menu.IsOpen = true;
         }
 
@@ -1054,6 +1186,8 @@ namespace Cubby
                 }
                 finally { _modal--; }
             }));
+
+            menu.Items.Add(Entry("Add a separator…", () => AddSeparator(cat, -1)));
 
             // Colour swatches right inside the menu
             var swatches = new WrapPanel { Width = 170, Margin = new Thickness(0, 2, 0, 2) };
@@ -1122,6 +1256,8 @@ namespace Cubby
                 try { if (dlg.ShowDialog(this) == true) AddPaths(cat, new[] { dlg.FolderName }, -1); }
                 finally { _modal--; }
             }));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Entry("Add a separator…", () => AddSeparator(cat, -1)));
             menu.IsOpen = true;
         }
 
@@ -1137,6 +1273,7 @@ namespace Cubby
                 var ec = new ExportCategory { Name = c.Name, Color = c.ColorHex };
                 foreach (var i in c.Items)
                 {
+                    if (i.IsSeparator) { ec.Items.Add(new ExportItem { Name = i.Name, Separator = true }); continue; }
                     var url = i.OwnedFile ? FileOps.ReadUrl(i.FullPath) : null;
                     ec.Items.Add(new ExportItem { Name = i.Name, Path = url == null ? i.FullPath : null, Url = url });
                 }
@@ -1158,7 +1295,12 @@ namespace Cubby
                 }
                 foreach (var ei in ec.Items ?? new List<ExportItem>())
                 {
-                    if (!string.IsNullOrEmpty(ei.Url))
+                    if (ei.Separator)
+                    {
+                        if (!cat.Items.Any(i => i.IsSeparator && i.Name == ei.Name))
+                            cat.Items.Add(new CubbyItem { Name = ei.Name ?? "", IsSeparator = true });
+                    }
+                    else if (!string.IsNullOrEmpty(ei.Url))
                     {
                         if (cat.Items.Any(i => i.OwnedFile && FileOps.ReadUrl(i.FullPath) == ei.Url)) continue;
                         var f = FileOps.CreateUrlFile(ei.Name ?? "Link", ei.Url);

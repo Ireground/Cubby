@@ -105,6 +105,15 @@ namespace Cubby
         }
     }
 
+    /// <summary>Picks the icon tile or the separator line for each entry in a category.</summary>
+    public class TileSelector : DataTemplateSelector
+    {
+        public DataTemplate Tile { get; set; }
+        public DataTemplate Separator { get; set; }
+        public override DataTemplate SelectTemplate(object item, DependencyObject container)
+            => item is CubbyItem i && i.IsSeparator ? Separator : Tile;
+    }
+
     /// <summary>Visible when the bound number is 0.</summary>
     public class ZeroToVisibleConverter : IValueConverter
     {
