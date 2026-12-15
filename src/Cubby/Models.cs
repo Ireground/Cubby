@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using System.Windows.Media;
@@ -39,6 +40,10 @@ namespace Cubby
 
         /// <summary>True when Cubby moved it off the desktop into storage.</summary>
         public bool Moved { get; set; }
+
+        /// <summary>A named line between groups of icons, not a real item. Only Name is used.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool IsSeparator { get; set; }
 
         /// <summary>True for files Cubby created itself (website links).</summary>
         public bool OwnedFile { get; set; }
@@ -126,7 +131,7 @@ namespace Cubby
 
         void OnItemsChanged(object s, NotifyCollectionChangedEventArgs e) => Raise(nameof(Count));
 
-        [JsonIgnore] public int Count => _items?.Count ?? 0;
+        [JsonIgnore] public int Count => _items?.Count(i => !i.IsSeparator) ?? 0;
 
         bool _selected;
         [JsonIgnore] public bool IsSelected { get => _selected; set => Set(ref _selected, value); }
@@ -226,5 +231,7 @@ namespace Cubby
         public string Name { get; set; }
         public string Path { get; set; }
         public string Url { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Separator { get; set; }
     }
 }
