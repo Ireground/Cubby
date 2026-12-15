@@ -25,25 +25,25 @@ function Find($name,$last=$false){for($k=0;$k -lt 12;$k++){$c=New-Object Windows
 function Pt($name){$r=(Find $name).Current.BoundingRectangle; ,@([int]($r.X+$r.Width/2),[int]($r.Y+$r.Height/2))}
 function Click($p,$right=$false,$n=1){[M]::SetCursorPos($p[0],$p[1])|Out-Null;Start-Sleep -m 200;for($i=0;$i -lt $n;$i++){if($right){[M]::mouse_event(8,0,0,0,0);[M]::mouse_event(16,0,0,0,0)}else{[M]::mouse_event(2,0,0,0,0);[M]::mouse_event(4,0,0,0,0)};Start-Sleep -m 60};Start-Sleep -m 700}
 function Drag($a,$b){[M]::SetCursorPos($a[0],$a[1])|Out-Null;Start-Sleep -m 200;[M]::mouse_event(2,0,0,0,0);for($i=1;$i -le 12;$i++){[M]::SetCursorPos([int]($a[0]+($b[0]-$a[0])*$i/12),[int]($a[1]+($b[1]-$a[1])*$i/12))|Out-Null;Start-Sleep -m 60};Start-Sleep -m 300;[M]::mouse_event(4,0,0,0,0);Start-Sleep 1}
-function Type($t){[Windows.Forms.SendKeys]::SendWait($t);Start-Sleep -m 700}
+function Keys($t){[Windows.Forms.SendKeys]::SendWait($t);Start-Sleep -m 700}
 function Order{Start-Sleep 1;(((Get-Content "$data\layout.json" -Raw|ConvertFrom-Json).Categories[0].Items|%{if($_.IsSeparator){"[$($_.Name)]"}else{$_.Name}}) -join ' ')}
 function Check($what,$ok){if($ok){"PASS  $what"}else{"FAIL  $what";$script:bad=1}}
 $bad=0
 Click (Pt 'Audio')
-foreach($s in @(@('notepad','DAWs'),@('regedit','Plugins'),@('perfmon','Utils'))){Click (Pt $s[0]) $true;if($s[1] -eq 'DAWs'){Shot '1-menu'};Click (Pt ("Add separator above"+[char]0x2026));Type $s[1];Type '{ENTER}'}
+foreach($s in @(@('notepad','DAWs'),@('regedit','Plugins'),@('perfmon','Utils'))){Click (Pt $s[0]) $true;if($s[1] -eq 'DAWs'){Shot '1-menu'};Click (Pt ("Add separator above"+[char]0x2026));Keys $s[1];Keys '{ENTER}'}
 Shot '2-separators'; $o=Order; $o
 Check 'separators added' ($o -eq '[DAWs] notepad calc mspaint charmap [Plugins] regedit cmd taskmgr msinfo32 [Utils] perfmon write realfile')
 Drag (Pt 'write') (Pt 'Plugins'); $o=Order;$o; Check 'icon dropped on separator goes first in section' ($o -like '*`[Plugins`] write regedit*')
 Drag (Pt 'notepad') (Pt 'mspaint'); $o=Order;$o; Check 'reorder inside a section' ($o -like '*calc mspaint notepad charmap*')
 Drag (Pt 'Utils') (Pt 'regedit'); $o=Order;$o; Check 'separator moves above icon' ($o -like '*write `[Utils`] regedit*')
 $p=Pt 'perfmon'; $q=Pt 'realfile'; $gap=@(($q[0]+90),($q[1]-20)); Drag (Pt 'calc') $gap; $o=Order;$o; Check 'empty space drop' ($o -like '*realfile calc')
-Click (Pt 'DAWs') $false 2; Type '^a'; Type 'Studios'; Type '{ENTER}'; $o=Order;$o; Check 'double-click rename' ($o -like '`[Studios`]*')
+Click (Pt 'DAWs') $false 2; Keys '^a'; Keys 'Studios'; Keys '{ENTER}'; $o=Order;$o; Check 'double-click rename' ($o -like '`[Studios`]*')
 Click (Pt 'charmap') $true; Click (Pt 'Delete shortcut'); Start-Sleep 1; Shot '3-deleted'; $o=Order
 Check 'delete shortcut: gone from Cubby' ($o -notlike '*charmap*'); Check 'gone from storage' (!(Test-Path "$st\charmap.lnk")); Check 'not on desktop' (!(Test-Path "$desk\charmap.lnk"))
 $bin=(New-Object -ComObject Shell.Application).NameSpace(10).Items()|%{$_.Name}; Check "in Recycle Bin ($($bin -join ','))" (($bin -join ' ') -like '*charmap*')
 Click (Pt 'cmd') $true; Click (Pt 'Put back on desktop'); Shot '4-putback'; $o=Order
 Check 'put back when original place refuses: on own desktop' ((Test-Path "$desk\cmd.lnk") -and ($o -notlike '*cmd*'))
-Click (Pt 'realfile') $true; Click (Pt ("Delete"+[char]0x2026)); Shot '5-realfile'; Type '{ESC}'; Check 'real file asks first, Esc keeps it' (Test-Path "$st\realfile.txt")
+Click (Pt 'realfile') $true; Click (Pt ("Delete"+[char]0x2026)); Shot '5-realfile'; Keys '{ESC}'; Check 'real file asks first, Esc keeps it' (Test-Path "$st\realfile.txt")
 Click (Pt 'Utils') $true; Click (Pt 'Remove separator'); $o=Order;$o; Check 'remove separator keeps icons' (($o -notlike '*Utils*') -and ($o -like '*regedit*'))
 Get-Process Cubby|Stop-Process; $s=Get-Content "$data\settings.json" -Raw|ConvertFrom-Json; $s.OpenStyle='Accordion'; $s|ConvertTo-Json|Set-Content "$data\settings.json"; Start-Sleep 1
 Start-Process "$root\out\Cubby.exe"; Start-Sleep 4; Start-Process "$root\out\Cubby.exe"; Start-Sleep 2; Click (Pt 'Audio'); Shot '6-accordion'

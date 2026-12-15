@@ -3,7 +3,7 @@ on:
   push:
     branches: [ ui-test ]
 permissions:
-  contents: read
+  contents: write
 jobs:
   test:
     runs-on: windows-latest
@@ -16,8 +16,9 @@ jobs:
       - name: Drive it
         shell: powershell
         run: ./uitest/test.ps1
-      - uses: actions/upload-artifact@v4
+      - name: Save screenshots
         if: always()
-        with:
-          name: shots
-          path: shots
+        shell: bash
+        run: |
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git checkout --orphan ui-shots; git rm -rfq --cached .; git add -f shots; git commit -qm shots; git push -f origin ui-shots
